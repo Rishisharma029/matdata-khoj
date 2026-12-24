@@ -1,0 +1,45 @@
+# =============================================================================
+# CRITICAL: Never commit real electoral roll PDFs, voter databases, or exports!
+# =============================================================================
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Runtime caches, OCR data binaries, and scratch scripts
+*.png.cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Virtual environments & secrets
+.venv/
+venv/
+env/
+.env
+.env.*
+*.key
+*.pem
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+scratch_*.py
+
+# Keep synthetic test fixture PDFs & README screenshots tracked!
+!tests/samples/
+!tests/samples/*.pdf
+!docs/
+!docs/screenshots/
+!docs/screenshots/*.png
