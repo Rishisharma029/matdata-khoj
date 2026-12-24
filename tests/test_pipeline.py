@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
-import shutil
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+# Always isolate tests in a temporary directory so running pytest NEVER wipes real indexed rolls!
+_TEST_DATA_DIR = tempfile.mkdtemp(prefix="matdata_pytest_")
+os.environ["MATDATA_DATA_DIR"] = _TEST_DATA_DIR
 
 from app.hindi_nlp import (
     convert_krutidev_to_unicode,
@@ -30,13 +35,21 @@ from app.database import (
 )
 from app.search_engine import bulk_search, search_voters
 from app.exporter import export_voters_csv, export_voters_xlsx
-from tests.generate_sample_pdfs import generate_samples
+from tests.generate_sample_pdfs import find_devanagari_font, generate_samples
 
 
 @pytest.fixture(scope="module")
 def sample_pdfs(tmp_path_factory):
-    sample_dir = tmp_path_factory.mktemp("rolls")
-    return generate_samples(sample_dir)
+    # On Linux CI runners without Nirmala/Noto Devanagari fonts installed,
+    # reuse the pre-generated synthetic fixtures committed under tests/samples/.
+    if find_devanagari_font():
+        sample_dir = tmp_path_factory.mktemp("rolls")
+        return generate_samples(sample_dir)
+    samples = ROOT / "tests" / "samples"
+    return [
+        samples / "draft_roll_part_101.pdf",
+        samples / "draft_roll_part_102.pdf",
+    ]
 
 
 def test_hindi_transliteration_and_phonetic():

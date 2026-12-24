@@ -16,7 +16,21 @@ from typing import Any, Dict, List
 
 import fitz  # PyMuPDF
 
-FONT_PATH = r"C:\Windows\Fonts\Nirmala.ttc"
+FONT_CANDIDATES = [
+    r"C:\Windows\Fonts\Nirmala.ttc",
+    r"C:\Windows\Fonts\mangal.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansDevanagari-Regular.ttf",
+    "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+    "/System/Library/Fonts/Kohinoor.ttc",
+]
+
+
+def find_devanagari_font() -> str | None:
+    for candidate in FONT_CANDIDATES:
+        if Path(candidate).is_file():
+            return candidate
+    return None
 
 
 def _build_roll_pdf(
@@ -26,12 +40,18 @@ def _build_roll_pdf(
     section_name: str,
     voters: List[Dict[str, Any]],
 ) -> Path:
+    font_path = find_devanagari_font()
+    if not font_path:
+        raise FileNotFoundError(
+            "No Devanagari TTF/TTC font found on this system. Install Noto Sans Devanagari "
+            "or use the pre-generated fixtures in tests/samples/."
+        )
     doc = fitz.open()
     page_w, page_h = 595, 842  # A4 portrait
 
     # ---- Page 1: Cover Sheet ----
     cover = doc.new_page(width=page_w, height=page_h)
-    cover.insert_font(fontname="nirmala", fontfile=FONT_PATH)
+    cover.insert_font(fontname="nirmala", fontfile=font_path)
     cover.insert_text((45, 90), "प्रारूप मतदाता सूची - 2026 (Draft Electoral Roll)", fontname="nirmala", fontsize=19, color=(0.06, 0.16, 0.26))
     cover.insert_text((45, 130), f"विधानसभा क्षेत्र की संख्या व नाम : {constituency}", fontname="nirmala", fontsize=13)
     cover.insert_text((45, 160), f"भाग संख्या : {part_no}", fontname="nirmala", fontsize=13)
@@ -48,7 +68,7 @@ def _build_roll_pdf(
     for page_start in range(0, len(voters), per_page):
         chunk = voters[page_start : page_start + per_page]
         page = doc.new_page(width=page_w, height=page_h)
-        page.insert_font(fontname="nirmala", fontfile=FONT_PATH)
+        page.insert_font(fontname="nirmala", fontfile=font_path)
 
         # Page header
         page.insert_text((margin_x, 28), f"विधानसभा क्षेत्र: {constituency}   |   भाग संख्या: {part_no}", fontname="nirmala", fontsize=10, color=(0.15, 0.2, 0.3))

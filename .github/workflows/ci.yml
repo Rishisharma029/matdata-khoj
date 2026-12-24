@@ -18,5 +18,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest httpx
-      - name: Run unit & NLP tests
-        run: pytest -v -k "hindi or epic or krutidev"
+      - name: Run full test suite
+        env:
+          MATDATA_DATA_DIR: /tmp/matdata_ci_data
+        run: pytest -v
