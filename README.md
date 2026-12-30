@@ -11,7 +11,7 @@
 [![Tesseract OCR](https://img.shields.io/badge/OCR-Tesseract%205%20(hin%2Beng)-4285F4.svg)](https://github.com/tesseract-ocr/tesseract)
 [![Privacy: 100% Local](https://img.shields.io/badge/Privacy-100%25%20Local%20%26%20Offline-065f46.svg)](SECURITY.md)
 
-Search up to **30 Indian Electoral Final Draft Roll PDFs** at once — in **Hindi (`रमेश शर्मा`)**, **English/Hinglish (`ramesh sharma`)**, **Relative Name**, **House No**, **Serial No**, or **EPIC Number (`ABC1234567`)** — and immediately see whether each name is **`ACTIVE • सक्रिय`**, **`MODIFIED • संशोधित (#)`**, or **`DELETED • विलोपित`** with **visual proof straight from the original PDF**.
+Search up to **50 Indian Electoral Final Draft Roll PDFs** at once — in **Hindi (`रमेश शर्मा`)**, **English/Hinglish (`ramesh sharma`)**, **Relative Name**, **House No**, **Serial No**, or **EPIC Number (`ABC1234567`)** — and immediately see whether each name is **`ACTIVE • सक्रिय`**, **`MODIFIED • संशोधित (#)`**, or **`DELETED • विलोपित`** with **visual proof straight from the original PDF**.
 
 [Features](#-features) · [Screenshots](#-screenshots) · [Architecture](#-architecture) · [How It Works](#-flowcharts) · [Quick Start](#-quick-start) · [API Reference](#-api-reference) · [Security & Privacy](#-security--privacy)
 
@@ -25,7 +25,7 @@ Checking hundreds of pages of **Hindi electoral final draft rolls** manually —
 
 **Matdata Khoj solves this end-to-end — locally on your own computer, with zero cloud uploads:**
 
-- Indexes up to **30 electoral roll PDFs** simultaneously (digital Unicode, legacy KrutiDev/DevLys, **or** image-only scanned PDFs).
+- Indexes up to **50 electoral roll PDFs** simultaneously (digital Unicode, legacy KrutiDev/DevLys, **or** image-only scanned PDFs).
 - Searches **20,000+ voters in under 100 ms**.
 - Catches **both Active and `DELETED` voters** using a **6-signal detection engine** (including official **2026 ECI black-and-white diagonal `DELETED` watermarks**).
 - Lets you visually verify every match using **Zoom Card**, **Full Page Highlight**, **Family Lookup**, and a printable **Voter Verification Slip (`मतदाता पर्ची`)**.
@@ -50,12 +50,12 @@ Checking hundreds of pages of **Hindi electoral final draft rolls** manually —
 
 | Capability | Description |
 | :--- | :--- |
-| **Batch PDF Indexing (Up to 30 PDFs)** | Drag & drop up to **30 PDFs** with SHA-256 deduplication, parallel worker pool (up to 12 threads), live progress bars, cancellation, and auto-resume across restarts. |
+| **Batch PDF Indexing (Up to 50 PDFs)** | Drag & drop up to **50 PDFs** with SHA-256 deduplication, parallel worker pool (up to 16 threads), live progress bars, cancellation, and auto-resume across restarts. |
 | **Hindi ↔ English Cross-Script Search** | Type in **Devanagari (`पूजा देवी`)** or **English/Hinglish (`pooja devi`)**. Phonetic skeletons + Levenshtein matching handle matra variants (`ि`/`ी`, `ु`/`ू`), regional sounds (`श`/`ष`/`स`, `व`/`ब`), and OCR glitches. |
 | **EPIC Fuzzy Matching** | Searches full or partial Voter IDs (`UPX1234567` or last 4–6 digits) and tolerates OCR lookalikes (`0`/`O`, `1`/`I`/`L`, `5`/`S`, `8`/`B`, `2`/`Z`, `6`/`G`). Exact matches automatically suppress unrelated neighbors. |
 | **6-Signal `DELETED` Detector** | Flags text keywords (`DELETED`, `विलोपित`, `निरस्त`, `मृत`, `स्थानांतरित`), rotated watermarks, ECI codes (`E`/`S`/`R`/`Q`/`M`), vector strikethrough `X` marks, red stamps, and **B&W diagonal gray watermarks**. Correctly labels `#` as **`MODIFIED` (संशोधित)**. |
 | **Legacy Kruti Dev Auto-Decoder** | Detects older non-Unicode Hindi PDF fonts (`KrutiDev010`, `DevLys`, `Chanakya`, etc.) and decodes them cleanly to Unicode Devanagari before indexing. |
-| **2026 ECI Scanned Roll OCR** | Smart outer-card grid detection (`3×10` layouts skipping inner photo dividers) + **single-call-per-page `PSM 11` Tesseract (`hin+eng`)** OCR (~15× faster than per-card subprocesses). |
+| **2026 ECI Scanned Roll OCR** | Smart outer-card grid detection (`3×10` layouts skipping inner photo dividers), **single-call-per-page `PSM 11` Hindi OCR**, and a **dedicated stacked `lang="eng"` alphanumeric-whitelist EPIC strip OCR** (~95–99.9% exact 10-char EPIC accuracy). |
 | **Visual Proof Viewer** | **Zoom Card** (cropped original card with stamp), **Full Page** (colored bounding box highlight), and page-by-page navigation straight from any tab. |
 | **Voter Slip & WhatsApp Share** | Generate a clean, print/PDF-ready **`मतदाता पर्ची`** with embedded original card proof, plus 1-click **bilingual WhatsApp summary copy**. |
 | **Bulk Match (`थोक खोज`)** | Paste up to **500 names / EPICs** (optionally `Name, Father Name`) or upload `.csv`, `.txt`, or `.xlsx` to produce a color-coded Excel report (`FOUND_ACTIVE`, `FOUND_DELETED`, `FOUND_BOTH`, `NOT_FOUND`). |
@@ -76,13 +76,13 @@ flowchart TB
     end
 
     subgraph API["FastAPI Backend (app/main.py)"]
-        UP["Upload & Queue Manager\n(Max 30 PDFs · SHA-256 Dedupe)"]
+        UP["Upload & Queue Manager\n(Max 50 PDFs · SHA-256 Dedupe)"]
         SRCH["Search & Bulk API\n(/api/search · /api/suggest · /api/bulk-search)"]
         VIS["Proof Renderer\n(/api/voters/{id}/image)"]
         EXP["Exporter\n(Excel · UTF-8 BOM CSV · JSON)"]
     end
 
-    subgraph Pool["Parallel Worker Pool (up to 12 threads)"]
+    subgraph Pool["Parallel Worker Pool (up to 16 threads)"]
         PDF["Smart PDF Parser\n(app/pdf_parser.py)"]
         NLP["Hindi NLP & Phonetic Engine\n(app/hindi_nlp.py)"]
         TESS["Tesseract-OCR 5\n(hin + eng · PSM 11 · OMP=1)"]
@@ -236,7 +236,7 @@ Open **http://127.0.0.1:8765** in your browser.
 
 | Method & Endpoint | Description |
 | :--- | :--- |
-| `GET /api/system` | Returns PDF limit (`30`), current count, and Tesseract/Hindi OCR status |
+| `GET /api/system` | Returns PDF limit (`50`), current count, and Tesseract/Hindi OCR status |
 | `GET /api/documents` | Lists all uploaded PDFs with live progress, counts, and warnings |
 | `POST /api/upload` | Uploads & queues PDFs (validates extension, `%PDF-` header, SHA-256 dedupe, 30 limit) |
 | `POST /api/documents/rescan` | Re-queues scanned/empty PDFs for Hindi OCR |

@@ -16,7 +16,7 @@ EXPORTS_DIR = DATA_DIR / "exports"
 DB_PATH = DATA_DIR / "electoral_roll.db"
 STATIC_DIR = BASE_DIR / "static"
 
-MAX_PDFS = 30
+MAX_PDFS = 50
 MAX_PDF_SIZE_MB = 150
 ALLOWED_EXTENSIONS = {".pdf"}
 

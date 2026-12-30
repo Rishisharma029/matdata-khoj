@@ -6,7 +6,7 @@ const STORAGE_THEME = "mk_theme_v1";
 
 const state = {
   docs: [],
-  maxPdfs: 30,
+  maxPdfs: 50,
   ocr: null,
   viewMode: "cards",
   lastResults: [],
@@ -210,7 +210,7 @@ async function loadDocuments() {
   const res = await fetch("/api/documents");
   const data = await res.json();
   state.docs = data.documents || [];
-  state.maxPdfs = data.max_pdfs || 30;
+  state.maxPdfs = data.max_pdfs || 50;
 
   const count = state.docs.length;
   $("#pdfQuotaText").textContent = `${count} / ${state.maxPdfs} PDFs`;
@@ -475,8 +475,8 @@ function scheduleSearch() {
 
 async function runSearch(saveHistory = false) {
   if (!state.docs.length) {
-    $("#resultsSummary").textContent = "Upload up to 30 electoral roll PDFs to start searching.";
-    $("#resultsContainer").innerHTML = `<div class="empty-state"><h3>Ready to search Hindi &amp; English electoral rolls</h3><p>Upload up to 30 draft or final roll PDFs. Deleted entries are flagged with 6 independent signals.</p><button class="btn btn-primary" onclick="switchTab('pdfs')">Upload PDFs</button></div>`;
+    $("#resultsSummary").textContent = "Upload up to 50 electoral roll PDFs to start searching.";
+    $("#resultsContainer").innerHTML = `<div class="empty-state"><h3>Ready to search Hindi &amp; English electoral rolls</h3><p>Upload up to 50 draft or final roll PDFs. Deleted entries are flagged with 6 independent signals.</p><button class="btn btn-primary" onclick="switchTab('pdfs')">Upload PDFs</button></div>`;
     return;
   }
   const payload = buildSearchPayload();

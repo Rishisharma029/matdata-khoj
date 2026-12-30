@@ -21,7 +21,7 @@ if __name__ == "__main__":
     print("=" * 60)
     print("  Matdata Khoj / Electoral Roll Finder (Hindi & English)")
     print(f"  Open in browser: {url}")
-    print("  Supports up to 30 PDFs | Active + DELETED detection")
+    print("  Supports up to 50 PDFs | Active + DELETED detection")
     print("=" * 60)
     if os.environ.get("NO_BROWSER") != "1":
         threading.Timer(1.2, _open_browser, args=(url,)).start()

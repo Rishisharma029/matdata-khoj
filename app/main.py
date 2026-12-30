@@ -1,4 +1,4 @@
-"""FastAPI backend for Smart Hindi Electoral Roll Finder (up to 30 PDFs)."""
+"""FastAPI backend for Smart Hindi Electoral Roll Finder (up to 50 PDFs)."""
 
 from __future__ import annotations
 
@@ -66,8 +66,8 @@ app.add_middleware(
 
 import os
 
-# Use up to 12 parallel workers on multi-core CPUs (each Tesseract runs OMP_THREAD_LIMIT=1!)
-_MAX_WORKERS = max(2, min(12, (os.cpu_count() or 4) - 2))
+# Use up to 16 parallel workers on multi-core CPUs (each Tesseract runs OMP_THREAD_LIMIT=1!)
+_MAX_WORKERS = max(4, min(16, os.cpu_count() or 8))
 _EXECUTOR = ThreadPoolExecutor(max_workers=_MAX_WORKERS)
 
 
@@ -87,7 +87,13 @@ def _process_pdf_job(doc_id: int, pdf_path: Path) -> None:
         parsed = parse_electoral_pdf(pdf_path, progress_cb=_cb, cancel_check=_cancelled)
         if parsed.get("cancelled"):
             return
-        if get_document(doc_id):
+        doc_row = get_document(doc_id)
+        if doc_row:
+            # Prefer authoritative ECI filename part number (prevents OCR truncation like '211' -> '2'!)
+            from app.pdf_parser import part_no_from_filename
+            fn_part = part_no_from_filename(doc_row["original_filename"])
+            if fn_part:
+                parsed["metadata"]["part_no"] = fn_part
             store_parsed_document(doc_id, parsed)
     except Exception as exc:
         if get_document(doc_id):

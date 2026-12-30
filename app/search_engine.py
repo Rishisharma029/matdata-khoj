@@ -22,9 +22,9 @@ from app.hindi_nlp import (
 )
 
 FUZZY_THRESHOLDS = {
-    "strict": 86.0,
-    "balanced": 68.0,
-    "broad": 54.0,
+    "strict": 90.0,
+    "balanced": 76.0,
+    "broad": 60.0,
 }
 
 
@@ -34,29 +34,32 @@ def _score_token_pair(q_tok_lat: str, q_tok_ph: str, c_tok_lat: str, c_tok_ph: s
         return 0.0, ""
     if q_tok_lat == c_tok_lat:
         return 100.0, "exact"
-    if c_tok_lat.startswith(q_tok_lat) or (len(q_tok_lat) >= 3 and q_tok_lat.startswith(c_tok_lat)):
-        return 92.0, "prefix"
+    # Forward prefix ONLY: typing "ram" matches "ramesh", but typing "ramesh" must NOT falsely score 92 on "ram"!
+    if len(q_tok_lat) >= 2 and c_tok_lat.startswith(q_tok_lat):
+        ratio = len(q_tok_lat) / max(len(c_tok_lat), 1)
+        if ratio >= 0.6:
+            return 92.0, "prefix"
+        return 82.0, "prefix"
     if q_tok_ph and c_tok_ph:
         if q_tok_ph == c_tok_ph:
             return 93.0, "phonetic"
-        if len(q_tok_ph) >= 2 and c_tok_ph.startswith(q_tok_ph):
-            return 85.0, "phonetic"
         # Soft Hindi sound swaps (v/b, m/n)
         sq, sc = soft_phonetic_word(q_tok_ph), soft_phonetic_word(c_tok_ph)
         if sq == sc:
             return 89.0, "phonetic"
         if len(sq) >= 3 and len(sc) >= 3:
             ph_sim = similarity_ratio(sq, sc)
-            if ph_sim >= 74:
+            if ph_sim >= 78:
                 return ph_sim * 0.90, "fuzzy"
 
-    # Raw Latin Levenshtein similarity (catches typos like 'ramsh' -> 'ramesh')
-    max_d = 1 if len(q_tok_lat) <= 4 else (2 if len(q_tok_lat) <= 8 else 3)
+    # Raw Latin Levenshtein similarity (catches typos like 'ramsh' -> 'ramesh', 'rames' -> 'ramesh')
+    max_d = 1 if len(q_tok_lat) <= 5 else 2
     if abs(len(q_tok_lat) - len(c_tok_lat)) <= max_d:
         dist = levenshtein_distance(q_tok_lat, c_tok_lat, max_dist=max_d)
         if dist <= max_d:
             sim = (1.0 - dist / max(len(q_tok_lat), len(c_tok_lat))) * 100.0
-            return max(60.0, sim * 0.95), "fuzzy"
+            if sim >= 68.0:
+                return sim * 0.95, "fuzzy"
 
     return 0.0, ""
 
@@ -149,20 +152,21 @@ def _score_phrase(
     return score, label
 
 
-def _score_epic(q_epic: str, q_epic_fz: str, c_epic_norm: str, c_epic_fz: str) -> Tuple[float, str]:
+def _score_epic(q_epic: str, q_epic_fz: str, c_epic_norm: str, c_epic_fz: str, allow_2_typos: bool = False) -> Tuple[float, str]:
     if not q_epic or not c_epic_norm:
         return 0.0, ""
     if q_epic == c_epic_norm:
         return 100.0, "Exact EPIC"
     if q_epic_fz == c_epic_fz:
         return 96.0, "EPIC (OCR Match)"
-    if len(q_epic) >= 4 and (q_epic in c_epic_norm or q_epic_fz in c_epic_fz):
+    if len(q_epic) >= 5 and (q_epic in c_epic_norm or q_epic_fz in c_epic_fz):
         return (92.0 if c_epic_norm.endswith(q_epic) else 89.0), "Partial EPIC"
-    if abs(len(q_epic_fz) - len(c_epic_fz)) <= 2 and len(q_epic_fz) >= 6:
-        dist = levenshtein_distance(q_epic_fz, c_epic_fz, max_dist=2)
+    max_d = 2 if allow_2_typos else 1
+    if abs(len(q_epic_fz) - len(c_epic_fz)) <= max_d and len(q_epic_fz) >= 7:
+        dist = levenshtein_distance(q_epic_fz, c_epic_fz, max_dist=max_d)
         if dist == 1:
-            return 85.0, "Fuzzy EPIC (1 typo)"
-        if dist == 2:
+            return 86.0, "EPIC (1 char diff)"
+        if allow_2_typos and dist == 2:
             return 74.0, "Fuzzy EPIC (2 typos)"
     return 0.0, ""
 
@@ -271,8 +275,10 @@ def search_voters(
                     matched_fields.append("raw")
 
             elif effective_mode == "epic":
-                s, lbl = _score_epic(q_epic, q_epic_fz, row["epic_norm"] or "", row["epic_fuzzy"] or "")
-                if s >= (70.0 if fuzzy_level != "strict" else 89.0):
+                allow_2 = fuzzy_level == "broad"
+                s, lbl = _score_epic(q_epic, q_epic_fz, row["epic_norm"] or "", row["epic_fuzzy"] or "", allow_2_typos=allow_2)
+                epic_min = 95.0 if fuzzy_level == "strict" else (72.0 if allow_2 else 85.0)
+                if s >= epic_min:
                     best_score, match_type = s, lbl
                     matched_fields.append("epic")
 
@@ -323,15 +329,18 @@ def search_voters(
                         best_score, match_type = adj_rs, f"Relative ({rlbl})"
 
                 # 3. EPIC substring/fuzzy (if query has digits)
-                if any(ch.isdigit() for ch in q_epic) and len(q_epic) >= 4:
-                    es, elbl = _score_epic(q_epic, q_epic_fz, row["epic_norm"] or "", row["epic_fuzzy"] or "")
-                    if es >= 74.0:
+                if any(ch.isdigit() for ch in q_epic) and len(q_epic) >= 5:
+                    es, elbl = _score_epic(
+                        q_epic, q_epic_fz, row["epic_norm"] or "", row["epic_fuzzy"] or "",
+                        allow_2_typos=(fuzzy_level == "broad"),
+                    )
+                    if es >= 85.0:
                         matched_fields.append("epic")
                         if es > best_score:
                             best_score, match_type = es, elbl
 
-                # 4. Combined Name + Relative multi-word query (e.g., "रमेश मोहन")
-                if len(q_tok_lat) >= 2 and best_score < 88.0:
+                # 4. Combined Name + Relative multi-word query (strictly lower priority than voter's own name!)
+                if len(q_tok_lat) >= 2 and best_score < 84.0:
                     combo_norm = f"{row['name_norm']} {row['relative_norm']}".strip()
                     combo_lat = f"{row['name_latin']} {row['relative_latin']}".strip()
                     combo_ph = f"{row['name_phonetic']} {row['relative_phonetic']}".strip()
@@ -339,8 +348,8 @@ def search_voters(
                         q_norm, q_lat, q_tok_lat, q_tok_ph,
                         combo_norm, combo_lat, combo_ph, q_is_dev,
                     )
-                    if cs >= max(min_score + 6.0, 74.0) and cs * 0.94 > best_score:
-                        best_score, match_type = cs * 0.94, f"Name + Relative ({clbl})"
+                    if cs >= max(min_score + 10.0, 86.0) and cs * 0.78 > best_score:
+                        best_score, match_type = cs * 0.78, f"Name + Relative ({clbl})"
                         if "name" not in matched_fields:
                             matched_fields.append("name")
                         if "relative" not in matched_fields:
